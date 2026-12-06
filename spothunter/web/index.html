@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpotHunter</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">SpotHunter</div>
+  <div class="clock" id="clock" title="UTC time">--:--:-- UTC</div>
+  <div class="pill" id="radioPill" title="Radio connection">Radio: not set up</div>
+  <div class="feeds" id="feedStatus"></div>
+  <div class="spacer"></div>
+  <button class="btn" id="btnRefresh" title="Fetch new spots now">Refresh spots</button>
+  <button class="btn" id="btnTheme" title="Switch between light and dark">Dark mode</button>
+  <button class="btn" id="btnLogbook">Logbook</button>
+  <button class="btn" id="btnSettings">Settings</button>
+</header>
+
+<main>
+  <section class="toprow">
+    <!-- QSO entry -->
+    <div class="card" id="qsoCard">
+      <h2>QSO Entry</h2>
+      <div class="grid g3">
+        <label>Callsign<input id="fCall" class="callbox" autocomplete="off" spellcheck="false"></label>
+        <label>Frequency (kHz)<input id="fFreq" inputmode="decimal" autocomplete="off"></label>
+        <label>Mode<input id="fMode" list="modeList" autocomplete="off"></label>
+      </div>
+      <datalist id="modeList">
+        <option>SSB</option><option>USB</option><option>LSB</option><option>CW</option><option>FT8</option>
+        <option>FT4</option><option>RTTY</option><option>FM</option><option>AM</option><option>PSK31</option><option>JS8</option>
+      </datalist>
+      <div class="grid g3">
+        <label>RST sent<input id="fRstS" autocomplete="off"></label>
+        <label>RST rcvd<input id="fRstR" autocomplete="off"></label>
+        <label>Time on (UTC)
+          <span class="inrow"><input id="fTime" autocomplete="off" spellcheck="false"><button class="btn small" id="btnNow" title="Set to the current time">Now</button></span>
+        </label>
+      </div>
+      <div class="grid g2">
+        <label>Name<input id="fName" autocomplete="off"></label>
+        <label>QTH<input id="fQth" autocomplete="off"></label>
+      </div>
+      <div class="grid g3">
+        <label>Program<select id="fSig"><option value="">None</option><option>POTA</option><option>WWFF</option></select></label>
+        <label>Reference(s) <span class="hint">2-fer: A,B</span><input id="fRef" autocomplete="off" spellcheck="false"></label>
+        <label>Comment<input id="fComment" autocomplete="off"></label>
+      </div>
+      <div class="actions">
+        <button class="btn big blue" id="btnLog" title="Save this QSO (Ctrl+Enter)">LOG</button>
+        <button class="btn big blue" id="btnSpot" title="Send a spot">SPOT</button>
+        <button class="btn big green" id="btnSpotLog" title="Send a spot and log the QSO">SPOT + LOG</button>
+        <button class="btn big" id="btnClear" title="Clear the form (Esc)">CLEAR</button>
+      </div>
+      <div class="msg" id="qsoMsg" role="status"></div>
+    </div>
+
+    <!-- Station info -->
+    <div class="card" id="stationCard">
+      <h2>Station</h2>
+      <div id="stationBody" class="muted">Click a spot or type a callsign.</div>
+    </div>
+
+    <!-- Reference info -->
+    <div class="card" id="refCard">
+      <h2>Reference</h2>
+      <div id="refBody" class="muted">Park or reference details appear here.</div>
+      <div id="map"></div>
+      <div id="refComments"></div>
+    </div>
+  </section>
+
+  <section class="filters" id="filters">
+    <div class="fgroup"><span class="flabel">Sources</span><div id="fltSources" class="toggles"></div></div>
+    <div class="fgroup"><span class="flabel">Bands</span><div id="fltBands" class="toggles"></div></div>
+    <div class="fgroup"><span class="flabel">Modes</span><div id="fltModes" class="toggles"></div></div>
+    <div class="fgroup checks">
+      <label class="chk"><input type="checkbox" id="fltHideQrt"> Hide QRT</label>
+      <label class="chk"><input type="checkbox" id="fltHideWorked"> Hide worked today</label>
+      <label class="chk"><input type="checkbox" id="fltOnlyNew"> Only new parks</label>
+      <label class="chk"><input type="checkbox" id="fltWatch"> Watchlist only</label>
+    </div>
+    <div class="fgroup grow">
+      <input id="fltSearch" placeholder="Search call, park, state (e.g. US-TX)…" spellcheck="false">
+      <button class="btn" id="btnClearFilters">Clear filters</button>
+    </div>
+  </section>
+
+  <section class="tablewrap">
+    <table id="spotTable">
+      <thead><tr>
+        <th data-sort="age">Age</th>
+        <th data-sort="source">Src</th>
+        <th data-sort="call">Call</th>
+        <th data-sort="name">Name</th>
+        <th data-sort="freq_khz">Freq</th>
+        <th data-sort="mode">Mode</th>
+        <th data-sort="ref">Ref</th>
+        <th data-sort="ref_name">Park / Country</th>
+        <th data-sort="location">Loc</th>
+        <th data-sort="dist">Dist</th>
+        <th data-sort="spotter">Spotter</th>
+        <th>Comment</th>
+      </tr></thead>
+      <tbody id="spotBody"></tbody>
+    </table>
+    <div class="empty" id="spotEmpty">Loading spots…</div>
+  </section>
+  <footer class="footer"><span id="spotCount"></span><span id="footVer"></span></footer>
+</main>
+
+<!-- Settings dialog -->
+<dialog id="dlgSettings">
+  <form method="dialog" id="settingsForm">
+    <div class="dlghead"><h2>Settings</h2><button class="btn" value="cancel" formnovalidate>Close</button></div>
+    <nav class="tabs" id="setTabs">
+      <button type="button" data-tab="tStation" class="active">My station</button>
+      <button type="button" data-tab="tRadio">Radio</button>
+      <button type="button" data-tab="tSpots">Spots</button>
+      <button type="button" data-tab="tLookup">Callsign lookup</button>
+      <button type="button" data-tab="tLogging">Logging</button>
+      <button type="button" data-tab="tDisplay">Display</button>
+    </nav>
+
+    <div class="tab" id="tStation">
+      <div class="grid g2">
+        <label>My callsign<input name="station.callsign" class="upper" spellcheck="false"></label>
+        <label>My grid square (6 characters)<input name="station.grid" spellcheck="false"></label>
+        <label>Default power (watts)<input name="station.power"></label>
+        <label>Distance units<select name="station.units"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
+      </div>
+    </div>
+
+    <div class="tab hidden" id="tRadio">
+      <label>How SpotHunter talks to the radio
+        <select name="radio.backend" id="radioBackend">
+          <option value="none">No radio control</option>
+          <option value="hamlib">Hamlib (built in, most radios)</option>
+          <option value="flrig">flrig (if you already use flrig)</option>
+        </select>
+      </label>
+      <div id="hamlibBox">
+        <label class="chk"><input type="checkbox" name="radio.hamlib_launch" id="hamlibLaunch"> SpotHunter starts Hamlib for me (recommended)</label>
+        <div id="hamlibLaunchBox">
+          <label>Radio model <span class="hint" id="rigHint"></span>
+            <select name="radio.hamlib_model" id="rigModel"></select></label>
+          <div class="grid g2">
+            <label>COM port <span class="hint">the radio's USB / CAT port</span>
+              <select name="radio.hamlib_port" id="rigPort"></select></label>
+            <label>Baud rate <span class="hint">must match the radio's CAT RATE menu</span>
+              <select name="radio.hamlib_baud">
+                <option value="">Hamlib default</option><option>4800</option><option>9600</option><option>19200</option>
+                <option>38400</option><option>57600</option><option>115200</option>
+              </select></label>
+          </div>
+          <label>Extra rigctld options <span class="hint">leave blank unless you know you need one</span><input name="radio.hamlib_extra" spellcheck="false"></label>
+        </div>
+        <div class="grid g2">
+          <label>rigctld address<input name="radio.rigctld_host"></label>
+          <label>rigctld port<input name="radio.rigctld_port" type="number"></label>
+        </div>
+        <p class="hint">If another program (for example WSJT-X or your logger) already runs rigctld, untick the box above and enter its address and port.</p>
+      </div>
+      <div id="flrigBox">
+        <div class="grid g2">
+          <label>flrig address<input name="radio.flrig_host"></label>
+          <label>flrig port<input name="radio.flrig_port" type="number"></label>
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" name="radio.set_mode"> Change the radio's mode to match the spot</label>
+      <div class="flabel">Bands your radio can tune <span class="hint">(spots on other bands get a grey button)</span></div>
+      <div class="bandchecks" id="radioBands"></div>
+      <details>
+        <summary>Mode names sent to the radio (advanced)</summary>
+        <p class="hint">Leave blank for the default. Example: on the FTDX10 with Hamlib, digital modes default to PKTUSB (DATA-U).</p>
+        <div class="grid g4" id="modeMapBox"></div>
+      </details>
+      <div class="actions"><button type="button" class="btn" id="btnTestRadio">Save and test the radio</button></div>
+      <div class="msg" id="radioTestMsg"></div>
+    </div>
+
+    <div class="tab hidden" id="tSpots">
+      <label class="chk"><input type="checkbox" name="sources.pota"> POTA spots (pota.app)</label>
+      <label class="chk"><input type="checkbox" name="sources.wwff"> WWFF spots (spots.wwff.co)</label>
+      <label class="chk"><input type="checkbox" name="sources.dxsummit"> DX cluster spots (dxsummit.fi)</label>
+      <label class="chk"><input type="checkbox" name="sources.rbn"> Reverse Beacon Network (logs in with your callsign)</label>
+      <label class="chk indent"><input type="checkbox" name="sources.rbn_show_rows"> Show RBN skimmer spots as rows (busy!). Otherwise RBN only adds CW speeds to other spots.</label>
+      <div class="grid g3">
+        <label>Check for new spots every (seconds)<input name="sources.refresh_seconds" type="number" min="30"></label>
+        <label>Drop DX spots older than (minutes)<input name="sources.dx_max_age_minutes" type="number" min="5"></label>
+        <label>Drop RBN spots older than (minutes)<input name="sources.rbn_max_age_minutes" type="number" min="2"></label>
+      </div>
+      <div class="flabel">Sending spots</div>
+      <p class="hint">POTA contacts are spotted to POTA. Everything else is spotted to this DX cluster node, logged in with your callsign; from there it reaches the whole cluster network and DX Summit.</p>
+      <div class="grid g2">
+        <label>DX cluster node<input name="sources.cluster_host" spellcheck="false"></label>
+        <label>Port<input name="sources.cluster_port" type="number"></label>
+      </div>
+      <p class="hint">Other well-known nodes: dxc.nc7j.com 7373, dxc.dxusa.net 7373, dx.fireroute.com 7300, ve7cc.net 23.</p>
+      <p class="hint">SOTA is not included. The SOTA API's terms do not allow AI-written software to connect without approval from the SOTA Management Team.</p>
+    </div>
+
+    <div class="tab hidden" id="tLookup">
+      <p><b>QRZ.com</b> uses your normal QRZ username and password (not the Logbook API key). With a QRZ XML
+        subscription you get full details. Without one, QRZ gives limited details and the free services below fill the gaps.</p>
+      <div class="grid g2">
+        <label>QRZ username<input name="lookup.qrz_user" spellcheck="false" autocomplete="off"></label>
+        <label>QRZ password <span class="hint" id="qrzPwHint"></span><input name="lookup.qrz_password" type="password" autocomplete="off"></label>
+      </div>
+      <div class="actions"><button type="button" class="btn" id="btnTestQrz">Save and test QRZ login</button></div>
+      <div class="msg" id="qrzTestMsg"></div>
+      <hr>
+      <label class="chk"><input type="checkbox" name="lookup.use_callook"> callook.info for US callsigns (free, no account)</label>
+      <label class="chk"><input type="checkbox" name="lookup.use_hamdb"> hamdb.org for US and Canadian callsigns (free, no account)</label>
+      <label class="chk"><input type="checkbox" name="lookup.use_pota_profile"> POTA profiles (free, no account; activators worldwide)</label>
+      <p><b>For DX (for example Colombia, Europe, Japan) you need HamQTH.</b> It covers the whole world and is free; sign up at hamqth.com, then enter that username and password here.</p>
+      <div class="grid g2">
+        <label>HamQTH username<input name="lookup.hamqth_user" spellcheck="false"></label>
+        <label>HamQTH password <span class="hint" id="pwHint"></span><input name="lookup.hamqth_password" type="password" autocomplete="off"></label>
+      </div>
+    </div>
+
+    <div class="tab hidden" id="tLogging">
+      <p>Every QSO is saved in SpotHunter's own database and also added to an ADIF backup file:</p>
+      <label>ADIF backup file <span class="hint">leave blank for the default</span><input name="logging.adif_path" id="adifPath" spellcheck="false"></label>
+      <p class="hint" id="adifDefault"></p>
+      <p>Also send each QSO to these programs. Turn on the matching network/API option in that program too.</p>
+      <table class="targets" id="targetTable"><thead><tr><th>On</th><th>Program</th><th>Address</th><th>Port</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="tab hidden" id="tDisplay">
+      <label>Colours<select name="ui.theme"><option value="light">Light (white background)</option><option value="dark">Dark (black background)</option></select></label>
+      <label>Text size<select name="ui.font_size">
+        <option value="14">Small</option><option value="16">Normal</option><option value="18">Large</option>
+        <option value="20">Extra large</option><option value="22">Huge</option></select></label>
+      <label>Watchlist <span class="hint">callsigns or parks to highlight, separated by spaces or commas</span><input name="ui.watchlist" class="upper" spellcheck="false"></label>
+    </div>
+
+    <div class="dlgfoot">
+      <span class="msg" id="settingsMsg"></span>
+      <button type="button" class="btn big green" id="btnSaveSettings">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Logbook dialog -->
+<dialog id="dlgLogbook">
+  <div class="dlghead"><h2>Recent QSOs</h2><button class="btn" id="btnCloseLogbook">Close</button></div>
+  <p class="hint" id="logbookPath"></p>
+  <div class="tablewrap small"><table><thead><tr><th>Date / time UTC</th><th>Call</th><th>Name</th><th>Band</th><th>Freq</th><th>Mode</th><th>Ref</th><th>Sent</th><th>Rcvd</th></tr></thead>
+  <tbody id="logbookBody"></tbody></table></div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
