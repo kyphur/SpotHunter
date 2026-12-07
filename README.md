@@ -28,6 +28,15 @@ Windows SmartScreen may warn about a new, unsigned program the first time. Click
 - **LOG** (or Ctrl+Enter) saves the QSO. Nothing is logged until you click LOG.
 - **SPOT** sends a re-spot to POTA. **SPOT + LOG** does both.
 - **CLEAR** (or Esc) empties the form.
+- **S-Meter / SWR** (top bar, next to the frequency): plain numeric readings from the radio.
+  - The S-meter updates every second while receiving.
+  - SWR is read while transmitting, and the last reading stays on screen after you unkey.
+  - Through flrig the SWR is approximate (shown with ≈), because flrig reports only a 0–100 meter position.
+    SpotHunter converts it using the Yaesu FTDX10/FTDX101 meter calibration.
+  - Through Hamlib the SWR comes from Hamlib.
+  - Both readings are hidden while the radio is not connected.
+- SpotHunter doesn't need flrig or the radio to run. Spots, lookups and logging still work, and it reconnects
+  on its own when flrig starts.
 - Filters along the middle: source, band, mode, hide QRT, hide stations already worked today on that band,
   only parks you've never logged, and your watchlist (set in Settings > Display). In the search box, a word
   starting with `-` hides matches. For example, `-US-` hides US parks.

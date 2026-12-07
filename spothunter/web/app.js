@@ -94,11 +94,14 @@ function tickClock() {
   $("clock").textContent = utcStamp(new Date()).slice(11) + " UTC";
 }
 async function pollRadio() {
+  if (state.radioPolling) return;      // the last check is still waiting on the radio
+  state.radioPolling = true;
   try {
     const r = await api("/api/radio");
     const pill = $("radioPill");
     if (r.backend === "none") {
       pill.textContent = "Radio: not set up"; pill.className = "pill"; pill.title = "Settings > Radio";
+      $("meters").hidden = true;
     } else if (r.connected) {
       pill.textContent = `${fmtKhz(r.freq_khz)} kHz  ${r.mode || ""}`;
       pill.className = "pill ok"; pill.title = `Connected through ${r.backend}`;
@@ -107,10 +110,22 @@ async function pollRadio() {
         // follow the radio's dial unless you are typing a frequency yourself
         if (document.activeElement !== $("fFreq") && !state.freqEdited) $("fFreq").value = rawKhz(r.freq_khz);
       }
+      showMeters(r);
     } else {
+      $("meters").hidden = true;
       pill.textContent = "Radio: not connected"; pill.className = "pill bad"; pill.title = r.error || "";
     }
   } catch (e) { /* server busy; try again next time */ }
+  finally { state.radioPolling = false; }
+}
+// S-meter is read while receiving, SWR while transmitting; each keeps its last reading
+function showMeters(r) {
+  $("meters").hidden = false;
+  if (r.smeter) state.lastS = r.smeter;
+  if (r.swr) state.lastSwr = (r.swr_approx ? "≈" : "") + r.swr.toFixed(1);
+  $("sMeter").textContent = "S-Meter: " + (state.lastS || "--");
+  $("swrMeter").textContent = "SWR: " + (state.lastSwr || "--");
+  $("swrMeter").classList.toggle("tx", !!r.tx);
 }
 async function tune(khz, mode) {
   if (!khz) return;
@@ -710,7 +725,7 @@ async function start() {
   pollSpots();
   pollRadio();
   setInterval(pollSpots, 15000);
-  setInterval(pollRadio, 2000);
+  setInterval(pollRadio, 1000);
   setInterval(() => { if (state.spots.length) renderSpots(); }, 60000); // keep ages fresh
 }
 start();

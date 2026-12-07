@@ -58,6 +58,9 @@ h2 { font-size: 1.1em; margin: 0 0 6px; text-transform: uppercase; letter-spacin
 .pill { border: 2px solid var(--line); border-radius: 999px; padding: 2px 12px; font-weight: 700; white-space: nowrap; }
 .pill.ok { background: var(--green); color: #fff; border-color: var(--green); }
 .pill.bad { background: var(--red); color: #fff; border-color: var(--red); }
+.meters { display: flex; gap: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.meters[hidden] { display: none; }
+.meters .tx { color: var(--red); }
 .feeds { display: flex; gap: 6px; flex-wrap: wrap; font-size: .85em; }
 .feeds span { border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; }
 .feeds span.err { background: var(--red); color: #fff; border-color: var(--red); }

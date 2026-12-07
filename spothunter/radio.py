@@ -175,7 +175,8 @@ class HamlibRadio:
                             break
                         data += chunk
                         text = data.decode("ascii", errors="replace")
-                        if "RPRT" in text or (cmd in ("f", "m") and text.count("\n") >= (1 if cmd == "f" else 2)):
+                        # get commands (lower case) answer with one value line, 'm' with two
+                        if "RPRT" in text or (cmd[:1].islower() and text.count("\n") >= (2 if cmd == "m" else 1)):
                             break
             except OSError as e:
                 self.last_error = f"Can't reach rigctld at {self.host}:{self.port} ({e})"
@@ -209,8 +210,31 @@ class HamlibRadio:
         f = self._cmd("f").splitlines()
         m = self._cmd("m").splitlines()
         self.last_error = ""
-        return {"freq_khz": float(f[0]) / 1000 if f and f[0].strip().isdigit() else None,
-                "mode": m[0] if m else ""}
+        st = {"freq_khz": float(f[0]) / 1000 if f and f[0].strip().isdigit() else None,
+              "mode": m[0] if m else ""}
+        st.update(self.meters())
+        return st
+
+    def _get_num(self, cmd):
+        try:
+            return float(self._cmd(cmd).splitlines()[0])
+        except (RadioError, IndexError, ValueError):
+            return None
+
+    def meters(self):
+        """S-meter while receiving, SWR while transmitting. Missing readings come back as None."""
+        ptt = self._get_num("t")
+        tx = bool(ptt)
+        out = {"tx": tx, "smeter": None, "swr": None, "swr_approx": False}
+        if tx:
+            swr = self._get_num("l SWR")
+            if swr and swr >= 1.0:
+                out["swr"] = round(swr, 1)
+        else:
+            db = self._get_num("l STRENGTH")       # dB above/below S9
+            if db is not None:
+                out["smeter"] = s_units_from_db(db)
+        return out
 
 
 class _TimeoutTransport(xmlrpc.client.Transport):
@@ -288,7 +312,50 @@ class FlrigRadio:
             khz = float(f) / 1000
         except (TypeError, ValueError):
             khz = None
-        return {"freq_khz": khz, "mode": str(m)}
+        st = {"freq_khz": khz, "mode": str(m)}
+        st.update(self.meters())
+        return st
+
+    def _get_num(self, name):
+        try:
+            return float(self._call(name))
+        except (RadioError, TypeError, ValueError):
+            return None
+
+    def meters(self):
+        """flrig gives both meters as 0-100 bar positions. S9 is 50 on its S-meter scale."""
+        ptt = self._get_num("rig.get_ptt")
+        tx = bool(ptt)
+        out = {"tx": tx, "smeter": None, "swr": None, "swr_approx": True}
+        if tx:
+            val = self._get_num("rig.get_swrmeter")
+            if val is not None:
+                out["swr"] = swr_from_bar(val)
+        else:
+            val = self._get_num("rig.get_smeter")
+            if val is not None:
+                out["smeter"] = s_units_from_db(val * 54.0 / 50.0 - 54.0 if val <= 50 else (val - 50) * 6.0 / 5.0)
+        return out
+
+
+def s_units_from_db(db):
+    """dB relative to S9 -> 'S5', 'S9', 'S9+20'. One S-unit is 6 dB."""
+    if db > 0.5:
+        return f"S9+{int(round(db))}"
+    return f"S{max(0, min(9, int(round(9 + db / 6.0))))}"
+
+
+# Yaesu FTDX10/FTDX101 SWR meter calibration (raw 0-255 meter reading -> SWR), as used by Hamlib
+_SWR_CAL = [(0, 1.0), (26, 1.2), (52, 1.5), (89, 2.0), (126, 3.0), (255, 10.0)]
+
+
+def swr_from_bar(val):
+    """flrig's 0-100 SWR bar -> approximate SWR ratio."""
+    raw = max(0.0, min(255.0, float(val) * 2.56))
+    for (r0, s0), (r1, s1) in zip(_SWR_CAL, _SWR_CAL[1:]):
+        if raw <= r1:
+            return round(s0 + (s1 - s0) * (raw - r0) / (r1 - r0), 1)
+    return 10.0
 
 
 class RadioManager:
