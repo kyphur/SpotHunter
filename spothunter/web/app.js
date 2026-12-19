@@ -92,7 +92,11 @@ function saveUi() {
 
 // ---------- clock & radio ----------
 function tickClock() {
-  $("clock").textContent = utcStamp(new Date()).slice(11) + " UTC";
+  const now = new Date();
+  $("clockUtc").textContent = utcStamp(now).slice(11) + " UTC";
+  // local time from the PC's own time zone (EST/EDT etc.)
+  $("clockLocal").textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
+  if (!$("clockLocal").title) $("clockLocal").title = `Local time (${Intl.DateTimeFormat().resolvedOptions().timeZone}, from this PC's clock)`;
 }
 async function pollRadio() {
   if (state.radioPolling) return;      // the last check is still waiting on the radio

@@ -10,17 +10,20 @@
 <body>
 
 <header class="topbar">
-  <div class="brand">SpotHunter</div>
-  <div class="clock" id="clock" title="UTC time">--:--:-- UTC</div>
-  <div class="pill" id="radioPill" title="Radio connection">Radio: not set up</div>
-  <div class="meters" id="meters" hidden><span id="sMeter" title="S-meter (while receiving)">S-Meter: --</span><span id="swrMeter" title="SWR (read while transmitting; shows the last reading)">SWR: --</span></div>
-  <div class="feeds" id="feedStatus"></div>
-  <div class="spacer"></div>
+  <div class="tleft">
+    <div class="brand">SpotHunter</div>
+    <div class="pill" id="radioPill" title="Radio connection">Radio: not set up</div>
+    <div class="meters" id="meters" hidden><span id="sMeter" title="S-meter (while receiving)">S-Meter: --</span><span id="swrMeter" title="SWR (read while transmitting; shows the last reading)">SWR: --</span></div>
+    <div class="feeds" id="feedStatus"></div>
+  </div>
+  <div class="clock" id="clock"><div id="clockUtc" title="UTC">--:--:-- UTC</div><div id="clockLocal"></div></div>
+  <div class="tright">
   <button class="btn" id="btnCw" title="Show the CW decoder and listen to the radio's sound">CW decoder</button>
   <button class="btn" id="btnRefresh" title="Fetch new spots now">Refresh spots</button>
   <button class="btn" id="btnTheme" title="Switch between light and dark">Dark mode</button>
   <button class="btn" id="btnLogbook">Logbook</button>
   <button class="btn" id="btnSettings">Settings</button>
+  </div>
 </header>
 
 <main>
@@ -28,25 +31,23 @@
     <!-- QSO entry -->
     <div class="card" id="qsoCard">
       <div class="cardhead"><h2>QSO Entry</h2><button class="btn small" id="btnClear" title="Clear the form (Esc)">CLEAR</button></div>
-      <div class="grid g3">
+      <div class="grid qrow1">
         <label>Callsign<input id="fCall" class="callbox" autocomplete="off" spellcheck="false"></label>
         <label>Frequency (kHz)<input id="fFreq" inputmode="decimal" autocomplete="off"></label>
         <label>Mode<input id="fMode" list="modeList" autocomplete="off"></label>
+        <label>RST sent<input id="fRstS" autocomplete="off"></label>
+        <label>RST rcvd<input id="fRstR" autocomplete="off"></label>
       </div>
       <datalist id="modeList">
         <option>SSB</option><option>USB</option><option>LSB</option><option>CW</option><option>FT8</option>
         <option>FT4</option><option>RTTY</option><option>FM</option><option>AM</option><option>PSK31</option><option>JS8</option>
       </datalist>
       <div class="grid g3">
-        <label>RST sent<input id="fRstS" autocomplete="off"></label>
-        <label>RST rcvd<input id="fRstR" autocomplete="off"></label>
+        <label>Name<input id="fName" autocomplete="off"></label>
+        <label>QTH<input id="fQth" autocomplete="off"></label>
         <label>Time on (UTC)
           <span class="inrow"><input id="fTime" autocomplete="off" spellcheck="false"><button class="btn small" id="btnNow" title="Set to the current time">Now</button></span>
         </label>
-      </div>
-      <div class="grid g2">
-        <label>Name<input id="fName" autocomplete="off"></label>
-        <label>QTH<input id="fQth" autocomplete="off"></label>
       </div>
       <div class="grid g3">
         <label>Program<select id="fSig"><option value="">None</option><option>POTA</option><option>WWFF</option></select></label>

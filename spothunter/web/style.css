@@ -58,14 +58,21 @@ h2 { font-size: 1.1em; margin: 0 0 6px; text-transform: uppercase; letter-spacin
 /* top bar */
 .topbar { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-bottom: 3px solid var(--line); }
 .brand { font-weight: 800; font-size: 1.4em; }
-.clock { font: 700 1.25em Consolas, "Courier New", monospace; }
+/* top bar: status on the left, clock in the middle, buttons on the right */
+.topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
+.tleft { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tright { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.tright .btn { font-size: .9em; padding: 3px 10px; }
+.clock { text-align: center; font-family: Consolas, "Courier New", monospace; line-height: 1.2; white-space: nowrap; }
+#clockUtc { font-weight: 700; font-size: 1.05em; }
+#clockLocal { font-size: .8em; font-weight: 600; color: var(--ink2); }
 .pill { border: 2px solid var(--line); border-radius: 999px; padding: 2px 12px; font-weight: 700; white-space: nowrap; }
 .pill.ok { background: var(--green); color: #fff; border-color: var(--green); }
 .pill.bad { background: var(--red); color: #fff; border-color: var(--red); }
 .meters { display: flex; gap: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .meters[hidden] { display: none; }
 .meters .tx { color: var(--red); }
-.feeds { display: flex; gap: 6px; flex-wrap: wrap; font-size: .85em; }
+.feeds { display: flex; gap: 4px; flex-wrap: wrap; font-size: .75em; }
 .feeds span { border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; }
 .feeds span.err { background: var(--red); color: #fff; border-color: var(--red); }
 .spacer { flex: 1; }
@@ -107,12 +114,20 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 /* the QSO form always shows in full (buttons and result included); Station and Reference
    take the same height and scroll inside themselves when they have more to show */
 #qsoCard { max-height: none; overflow: visible; }
+/* compact QSO form: smaller labels and boxes */
+.qrow1 { grid-template-columns: 1.5fr 1.1fr .9fr .7fr .7fr; }
+#qsoCard label { font-size: .8em; margin-bottom: 3px; }
+#qsoCard label > input, #qsoCard label > select, #qsoCard label > .inrow { font-size: calc(var(--fs) * .9); margin-top: 1px; }
+#qsoCard input, #qsoCard select { padding: 1px 5px; }
+#qsoCard input.callbox { font-size: calc(var(--fs) * 1.1); }
+#qsoCard .btn.big { padding: 4px 14px; font-size: .95em; }
+#qsoCard .actions { margin-top: 4px; }
 .toprow > .card:not(#qsoCard) { height: 0; min-height: 100%; max-height: none; }
 .msg { min-height: 1.4em; margin-top: 6px; font-weight: 700; }
 .msg.ok { color: var(--green); }
 .msg.err { color: var(--red); }
 /* result of LOG / SPOT: big and bright, next to CLEAR so it is never cut off */
-#qsoMsg { flex: 1 1 12em; align-self: center; margin-top: 0; font-size: 1.25em; min-height: 1.3em; }
+#qsoMsg { flex: 1 1 12em; align-self: center; margin-top: 0; font-size: 1.15em; min-height: 1.3em; }
 #qsoMsg.ok { color: var(--ok-text); }
 #qsoMsg.err { color: var(--err-text); font-size: 1.05em; }
 
