@@ -102,11 +102,17 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 .toprow { display: grid; grid-template-columns: minmax(420px, 1.25fr) 1fr 1fr; gap: 10px; padding: 10px 0; }
 .card { border: 2px solid var(--line); border-radius: 8px; padding: 6px 12px; background: var(--panel); min-height: 0; overflow: auto; max-height: 42vh; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.cardhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.cardhead h2 { margin: 0; }
+/* the QSO form always shows in full (buttons and result included); Station and Reference
+   take the same height and scroll inside themselves when they have more to show */
+#qsoCard { max-height: none; overflow: visible; }
+.toprow > .card:not(#qsoCard) { height: 0; min-height: 100%; max-height: none; }
 .msg { min-height: 1.4em; margin-top: 6px; font-weight: 700; }
 .msg.ok { color: var(--green); }
 .msg.err { color: var(--red); }
 /* result of LOG / SPOT: big and bright, next to CLEAR so it is never cut off */
-#qsoMsg { flex: 1 1 12em; align-self: center; margin-top: 0; font-size: 1.25em; }
+#qsoMsg { flex: 1 1 12em; align-self: center; margin-top: 0; font-size: 1.25em; min-height: 1.3em; }
 #qsoMsg.ok { color: var(--ok-text); }
 #qsoMsg.err { color: var(--err-text); font-size: 1.05em; }
 
@@ -131,10 +137,10 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 #cwStatus { font-weight: 600; }
 #cwStatus.err { color: var(--err-text); }
 .cwwf { position: relative; margin: 6px 0 2px; }
-#cwCanvas { display: block; width: 100%; height: 60px; background: #000; border: 1px solid var(--soft); image-rendering: pixelated; }
+#cwCanvas { display: block; width: 100%; height: 44px; background: #000; border: 1px solid var(--soft); image-rendering: pixelated; }
 .cwmarks { position: relative; height: 1.2em; font-size: .8em; font-weight: 700; }
 .cwmarks span { position: absolute; transform: translateX(-50%); white-space: nowrap; color: var(--link); }
-.cwpitch { position: absolute; top: 0; height: 60px; width: 0; border-left: 2px dashed rgba(255,255,255,.75); }
+.cwpitch { position: absolute; top: 0; height: 44px; width: 0; border-left: 2px dashed rgba(255,255,255,.75); }
 .cwlines { display: flex; flex-direction: column; gap: 2px; }
 .cwline { display: grid; grid-template-columns: 6.5em 4.5em 1fr auto; gap: 10px; align-items: center;
   font-family: Consolas, "Cascadia Mono", monospace; font-size: 1.1em; }
@@ -149,7 +155,8 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 .cwcall.match { background: var(--green); border-color: var(--green); color: #fff; }
 .btn.on { background: var(--green); border-color: var(--green); color: #fff; }
 
-.cwsend { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.cwsend { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+#cwKeyerMsg { margin: 0; max-width: 32%; font-size: .9em; }
 .sendbox { flex: 1; min-height: 2em; border: 2px solid var(--input-line); border-radius: 4px; padding: 3px 8px;
   font-family: Consolas, "Cascadia Mono", monospace; font-size: 1.2em; font-weight: 700; white-space: pre;
   overflow: hidden; display: flex; align-items: center; cursor: text; position: relative; }

@@ -27,7 +27,7 @@
   <section class="toprow">
     <!-- QSO entry -->
     <div class="card" id="qsoCard">
-      <h2>QSO Entry</h2>
+      <div class="cardhead"><h2>QSO Entry</h2><button class="btn small" id="btnClear" title="Clear the form (Esc)">CLEAR</button></div>
       <div class="grid g3">
         <label>Callsign<input id="fCall" class="callbox" autocomplete="off" spellcheck="false"></label>
         <label>Frequency (kHz)<input id="fFreq" inputmode="decimal" autocomplete="off"></label>
@@ -57,7 +57,6 @@
         <button class="btn big blue" id="btnLog" title="Save this QSO (Ctrl+Enter)">LOG</button>
         <button class="btn big blue" id="btnSpot" title="Send a spot">SPOT</button>
         <button class="btn big green" id="btnSpotLog" title="Send a spot and log the QSO">SPOT + LOG</button>
-        <button class="btn big" id="btnClear" title="Clear the form (Esc)">CLEAR</button>
         <div class="msg" id="qsoMsg" role="status"></div>
       </div>
     </div>
@@ -98,8 +97,8 @@
         class="placeholder">Click here and type to send CW</span></div>
       <label class="wpm">WPM<input id="cwWpm" type="number" min="5" max="50" step="1"></label>
       <button class="btn stop" id="btnCwStop" title="Stop sending now (Esc)">STOP</button>
+      <div class="msg" id="cwKeyerMsg"></div>
     </div>
-    <div class="msg" id="cwKeyerMsg"></div>
   </section>
 
   <section class="filters" id="filters">
