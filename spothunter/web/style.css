@@ -181,8 +181,8 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 #cwKeyerMsg.err { color: var(--err-text); }
 
 /* filters */
-.filters { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border-top: 2px solid var(--line);
-  border-bottom: 2px solid var(--line); padding: 6px 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; border-top: 2px solid var(--line);
+  border-bottom: 2px solid var(--line); padding: 5px 0; font-size: .9em; }
 .fgroup { display: flex; align-items: center; gap: 6px; }
 .fgroup.grow { flex: 1; min-width: 260px; }
 .fgroup.checks { gap: 14px; }
@@ -196,11 +196,14 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 .tablewrap { flex: 1; overflow: auto; min-height: 120px; border-bottom: 2px solid var(--line); }
 .tablewrap.small { max-height: 60vh; }
 table { border-collapse: collapse; width: 100%; }
+/* compact spot list: smaller text, tight rows, and no sideways scrolling (long cells end in "…";
+   hover a cell to read all of it) */
+#spotTable { font-size: .85em; }
 thead th { position: sticky; top: 0; background: var(--bg); border-bottom: 3px solid var(--line); text-align: left;
-  padding: 4px 6px; cursor: pointer; white-space: nowrap; z-index: 1; }
+  padding: 3px 5px; cursor: pointer; white-space: nowrap; z-index: 1; }
 thead th.sorted::after { content: " ▼"; }
 thead th.sorted.asc::after { content: " ▲"; }
-tbody td { padding: 3px 6px; border-bottom: 1px solid var(--soft); vertical-align: middle; }
+tbody td { padding: 2px 5px; border-bottom: 1px solid var(--soft); vertical-align: middle; white-space: nowrap; }
 tbody tr { cursor: pointer; }
 tbody tr:hover { background: var(--hover); }
 tbody tr.watch { background: var(--watch); }
@@ -209,9 +212,10 @@ tbody tr.worked .callcell::after { content: " ✓"; color: var(--green); }
 tbody tr.qrt td { text-decoration: line-through; color: var(--dim); }
 tbody tr.selected { background: var(--sel); outline: 2px solid var(--line); }
 td.callcell { font-weight: 800; white-space: nowrap; }
-td.namecell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-td.parkcell { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-td.comment { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.namecell { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+td.parkcell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+td.spottercell { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+td.comment { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }   /* takes what is left */
 td.num { white-space: nowrap; }
 .freqbtn { font: inherit; font-weight: 800; background: var(--green); color: #fff; border: 0; border-radius: 4px; padding: 1px 8px; cursor: pointer; }
 .freqbtn:hover { filter: brightness(1.2); }

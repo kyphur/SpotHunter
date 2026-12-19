@@ -228,7 +228,7 @@ function renderSpots() {
       el("td", { class: "parkcell", text: s.ref_name || "", title: s.ref_name || "" }),
       el("td", { class: "num", text: s.location || "" }),
       el("td", { class: "num", text: s.dist !== undefined ? `${s.dist} ${s.units}` : "" }),
-      el("td", { text: s.spotter || "" }),
+      el("td", { class: "spottercell", text: s.spotter || "", title: s.spotter || "" }),
       el("td", { class: "comment", text: s.comment || "", title: s.comment || "" }),
     );
     tr.addEventListener("click", () => selectSpot(s));
