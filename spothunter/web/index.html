@@ -76,17 +76,22 @@
     </div>
   </section>
 
+  <div class="lower">
+  <!-- CW waterfall: a tall strip on the left, newest at the top (shown with the CW decoder) -->
+  <section class="cwwfcol" id="cwWfCol" hidden>
+    <div id="cwMarks" class="cwmarks"></div>
+    <div class="cwwf">
+      <canvas id="cwCanvas"></canvas>
+      <div id="cwPitchLine" class="cwpitch" title="Your CW pitch: a station on this line is on the dial frequency"></div>
+    </div>
+  </section>
+  <div class="rightcol">
   <section class="cwpanel" id="cwPanel" hidden>
     <div class="cwhead">
       <h2>CW decoder</h2>
       <span id="cwStatus" class="muted">Starting…</span>
       <span class="spacer"></span>
       <button class="btn small" id="btnCwClear" title="Clear the decoded text">Clear text</button>
-    </div>
-    <div class="cwwf">
-      <canvas id="cwCanvas" height="60"></canvas>
-      <div id="cwPitchLine" class="cwpitch" title="Your CW pitch: a station on this line is on the dial frequency"></div>
-      <div id="cwMarks" class="cwmarks"></div>
     </div>
     <div id="cwLines" class="cwlines"></div>
     <div class="cwsend">
@@ -137,6 +142,8 @@
     </table>
     <div class="empty" id="spotEmpty">Loading spots…</div>
   </section>
+  </div>
+  </div>
   <footer class="footer"><span id="spotCount"></span><span id="footVer"></span></footer>
 </main>
 

@@ -686,6 +686,7 @@ function cwRfKhz(pitch) {
 }
 function cwShow(on) {
   $("cwPanel").hidden = !on;
+  $("cwWfCol").hidden = !on;
   $("btnCw").classList.toggle("on", on);
   clearInterval(cw.timer);
   cw.timer = on ? setInterval(cwPoll, 200) : null;
@@ -718,26 +719,31 @@ async function cwPoll() {
     cwStatus("Can't reach the SpotHunter service.", false);
   } finally { cw.busy = false; }
 }
+// Tall waterfall: one row per screen pixel (30 a second), newest at the top
 function cwDraw(d) {
   const c = $("cwCanvas");
-  if (c.width !== d.bins) c.width = d.bins;
+  const h = Math.max(20, Math.round(c.clientHeight));
+  if (c.width !== d.bins || c.height !== h) { c.width = d.bins; c.height = h; }   // (resizing clears it)
   const ctx = c.getContext("2d");
   if (!cw.lut) cw.lut = cwLut();
-  for (const b64 of d.rows) {
-    const bytes = atob(b64);
-    const img = ctx.createImageData(c.width, 1);
+  const n = Math.min(d.rows.length, h);
+  if (!n) { cw.seq = d.seq; return; }
+  ctx.drawImage(c, 0, 0, c.width, h - n, 0, n, c.width, h - n);     // older rows move down
+  const img = ctx.createImageData(c.width, n);
+  const rows = d.rows.slice(-n);
+  for (let r = 0; r < n; r++) {
+    const bytes = atob(rows[n - 1 - r]);                               // newest row on top
     for (let i = 0; i < c.width && i < bytes.length; i++) {
-      const [r, g, b] = cw.lut[bytes.charCodeAt(i)];
-      img.data.set([r, g, b, 255], i * 4);
+      const [R, G, B] = cw.lut[bytes.charCodeAt(i)];
+      img.data.set([R, G, B, 255], (r * c.width + i) * 4);
     }
-    ctx.drawImage(c, 0, 0, c.width, c.height - 1, 0, 1, c.width, c.height - 1);   // older rows move down
-    ctx.putImageData(img, 0, 0);
   }
+  ctx.putImageData(img, 0, 0);
   cw.seq = d.seq;
 }
 function cwX(d, hz) { return ((hz - d.bin0_hz) / (d.bins * d.bin_hz)) * 100; }
 function cwRender(d) {
-  // marks under the waterfall: your pitch, and each decoded station
+  // marks above the waterfall: your pitch, and each decoded station
   const marks = $("cwMarks");
   marks.replaceChildren();
   const myPitch = Number(state.settings.cw.pitch) || 700;
