@@ -79,10 +79,11 @@ function defaultRst(mode) {
   if (g === "DIGI") return (mode || "").toUpperCase().startsWith("FT") ? "-10" : "599";
   return "59";
 }
-function setMsg(id, text, ok) {
+function setMsg(id, text, ok, detail) {
   const m = $(id);
   m.textContent = text;
   m.className = "msg " + (ok === undefined ? "" : ok ? "ok" : "err");
+  m.title = detail || "";
 }
 function saveUi() {
   clearTimeout(saveUi.t);
@@ -435,23 +436,31 @@ function collectQso() {
   };
 }
 
-async function doLog() {
+// spotted: true when SPOT + LOG already sent the spot, so the message covers both
+async function doLog(spotted) {
   const q = collectQso();
   if (!q.call) { setMsg("qsoMsg", "Enter a callsign first.", false); return false; }
   if (!q.freq_khz) { setMsg("qsoMsg", "Enter a frequency first.", false); return false; }
   if ($("fTime").value.trim() && !q.time_on) { setMsg("qsoMsg", "Time should look like 2026-12-05 18:30:00", false); return false; }
+  const failed = spotted ? "Spotted, but logging failed: " : "Logging failed: ";
   $("btnLog").disabled = true;
   try {
-    const r = await api("/api/log", q);
-    if (!r.ok) { setMsg("qsoMsg", r.error || "Logging failed.", false); return false; }
+    let r;
+    try { r = await api("/api/log", q); }
+    catch (e) { setMsg("qsoMsg", failed + "can't reach the SpotHunter service.", false); return false; }
+    if (!r.ok) { setMsg("qsoMsg", failed + (r.error || "unknown error"), false); return false; }
     const bad = Object.entries(r.targets || {}).filter(([, v]) => v !== "ok");
     const good = Object.entries(r.targets || {}).filter(([, v]) => v === "ok").map(([k]) => k.split(" (")[0]);
-    let text = `Logged ${q.call}.` + (good.length ? ` Sent to ${good.join(", ")}.` : "");
-    if (r.adif_error) text += ` ADIF file problem: ${r.adif_error}`;
-    if (bad.length) text += " Not sent to: " + bad.map(([k, v]) => `${k.split(" (")[0]} (${v})`).join("; ");
+    const done = spotted ? "Spotted and logged" : "Logged";
+    let detail = `Logged ${q.call}.` + (good.length ? ` Sent to ${good.join(", ")}.` : "");
+    const problems = [];
+    if (r.adif_error) problems.push(`ADIF file problem: ${r.adif_error}`);
+    if (bad.length) problems.push("not sent to " + bad.map(([k, v]) => `${k.split(" (")[0]} (${v})`).join("; "));
+    if (problems.length) detail += " " + problems.join(". ");
     const call = q.call;
     clearForm();
-    setMsg("qsoMsg", text, !bad.length && !r.adif_error);
+    if (problems.length) setMsg("qsoMsg", `${done}, but ${problems.join(". ")}`, false, detail);
+    else setMsg("qsoMsg", `${done}!`, true, detail);
     pollSpots();
     return call;
   } finally {
@@ -464,8 +473,11 @@ async function doSpot() {
   if (!q.call || !q.freq_khz) { setMsg("qsoMsg", "A spot needs a callsign and frequency.", false); return false; }
   setMsg("qsoMsg", spotTarget() === "POTA" ? "Spotting to POTA…" : "Spotting to the DX cluster…");
   const comment = q.comment || [q.rst_sent && `RST ${q.rst_sent}`].filter(Boolean).join(" ");
-  const r = await api("/api/spot", { call: q.call, freq_khz: q.freq_khz, mode: q.mode, ref: q.ref, sig: q.sig, comment });
-  setMsg("qsoMsg", r.ok ? `Spotted ${q.call} to ${r.where}.` : `Spot failed: ${r.error}`, r.ok);
+  let r;
+  try { r = await api("/api/spot", { call: q.call, freq_khz: q.freq_khz, mode: q.mode, ref: q.ref, sig: q.sig, comment }); }
+  catch (e) { r = { ok: false, error: "can't reach the SpotHunter service." }; }
+  if (r.ok) setMsg("qsoMsg", "Spotted!", true, `Spotted ${q.call} to ${r.where}.`);
+  else setMsg("qsoMsg", `Spot failed: ${r.error}`, false);
   return r.ok;
 }
 
@@ -640,9 +652,9 @@ async function openLogbook() {
 
 // ---------- wiring ----------
 function wire() {
-  $("btnLog").addEventListener("click", doLog);
+  $("btnLog").addEventListener("click", () => doLog());
   $("btnSpot").addEventListener("click", doSpot);
-  $("btnSpotLog").addEventListener("click", async () => { if (await doSpot()) { const m = $("qsoMsg").textContent; const c = await doLog(); if (c) setMsg("qsoMsg", m + " " + $("qsoMsg").textContent, true); } });
+  $("btnSpotLog").addEventListener("click", async () => { if (await doSpot()) await doLog(true); });
   $("btnClear").addEventListener("click", () => { clearForm(); setMsg("qsoMsg", ""); });
   $("btnNow").addEventListener("click", (e) => { e.preventDefault(); setNow(); });
   $("fSig").addEventListener("change", updateSpotButtons);
