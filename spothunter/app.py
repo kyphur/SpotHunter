@@ -121,6 +121,7 @@ def main():
                 pass
     finally:
         stop.set()
+        app.keyer_close()                  # key up and let go of the COM port
         app.cw_stop()
         radio.stop()
         httpd.shutdown()

@@ -58,6 +58,11 @@ DEFAULTS = {
         "device": "",           # sound input name; blank = the radio's USB sound card
         "pitch": 700,           # your radio's CW pitch (Hz): a station at this tone is on the dial frequency
     },
+    "keyer": {
+        "port": "",             # COM port whose DTR/RTS keys the radio (FTDX10: the Standard COM port)
+        "line": "DTR",          # "DTR" or "RTS", to match the radio's PC KEYING menu
+        "wpm": 20,
+    },
     "lookup": {
         "qrz_user": "",
         "qrz_password": "",

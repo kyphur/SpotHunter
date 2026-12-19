@@ -36,6 +36,8 @@ class App:
         self._rigs_lock = threading.Lock()
         self.cw = None                     # CwAudio while the CW decoder is listening
         self._cw_lock = threading.Lock()
+        self.keyer = None                  # Keyer, made when you first send
+        self._keyer_lock = threading.Lock()
 
     # ---- helpers ----------------------------------------------------------
     def my_latlon(self):
@@ -225,7 +227,10 @@ class App:
                 if not lk.get(f"{k}_password"):   # blank = keep the saved password
                     lk.pop(f"{k}_password", None)
         old_radio = json.dumps(self.config.get("radio"), sort_keys=True)
+        old_key = (self.config.get("keyer", "port"), self.config.get("keyer", "line"))
         self.config.update(body)
+        if (self.config.get("keyer", "port"), self.config.get("keyer", "line")) != old_key:
+            self.keyer_close()             # another port or line: open it fresh when next used
         self.db.clear_misses()
         self.lookup.qrz_reset()
         if json.dumps(self.config.get("radio"), sort_keys=True) != old_radio:
@@ -264,7 +269,8 @@ class App:
         since = int((q.get("since") or ["0"])[0] or 0)
         rows = e.rows_since(since)
         from .cwdsp import FS, N
-        return {"running": True, "enabled": True, "input": cw.input_name, "level_db": round(e.level_db, 1),
+        return {"running": True, "enabled": True, "keyer": self.keyer_status(),
+                "input": cw.input_name, "level_db": round(e.level_db, 1),
                 "signals": e.signals(), "rows": [r[1] for r in rows], "seq": rows[-1][0] if rows else since,
                 "bin0_hz": e.lo_bin * FS / N, "bin_hz": FS / N, "bins": len(e.row)}
 
@@ -276,6 +282,8 @@ class App:
             return {"ok": ok, "error": err or ""}
         if action == "stop":
             self.config.update({"cw": {"enabled": False}})
+            if self.keyer is not None:     # the panel (and its STOP button) is going away
+                self.keyer.stop()
             self.cw_stop()
             return {"ok": True}
         if action == "clear":
@@ -284,6 +292,58 @@ class App:
                 cw.engine.clear_text()
             return {"ok": True}
         return {"ok": False, "error": "unknown action"}
+
+    # ---- CW keyer -------------------------------------------------------------
+    def keyer_get(self):
+        from .keyer import ComKeyLine, Keyer
+        with self._keyer_lock:
+            if self.keyer is None:
+                port = self.config.get("keyer", "port") or ""
+                line = self.config.get("keyer", "line") or "DTR"
+                self.keyer = Keyer(lambda: ComKeyLine(port, line), self.config.get("keyer", "wpm") or 20)
+            return self.keyer
+
+    def keyer_close(self):
+        with self._keyer_lock:
+            k, self.keyer = self.keyer, None
+        if k is not None:
+            k.close()
+
+    def keyer_status(self):
+        k = self.keyer
+        port = self.config.get("keyer", "port") or ""
+        st = k.status() if k is not None else {"wpm": self.config.get("keyer", "wpm") or 20, "sent": "",
+                                                "pending": "", "keying": False, "error": ""}
+        st.update(port=port, line=self.config.get("keyer", "line") or "DTR")
+        return st
+
+    def api_keyer(self, _q):
+        return self.keyer_status()
+
+    def api_keyer_post(self, body):
+        action = body.get("action")
+        if action == "stop":                       # always works, even with nothing set up
+            if self.keyer is not None:
+                self.keyer.stop()
+            return {"ok": True, **self.keyer_status()}
+        if action == "wpm":
+            from .keyer import MAX_WPM, MIN_WPM
+            wpm = max(MIN_WPM, min(MAX_WPM, int(body.get("wpm") or 20)))
+            self.config.update({"keyer": {"wpm": wpm}})
+            if self.keyer is not None:
+                self.keyer.set_wpm(wpm)
+            return {"ok": True, **self.keyer_status()}
+        if not self.config.get("keyer", "port"):
+            return {"ok": False, "error": "Pick the keyer's COM port in Settings > Radio > Keyer.",
+                    **self.keyer_status()}
+        k = self.keyer_get()
+        if action == "send":
+            k.send(body.get("text") or "")
+        elif action == "backspace":
+            k.backspace()
+        else:
+            return {"ok": False, "error": "unknown action"}
+        return {"ok": True, **self.keyer_status()}
 
     def api_cw_inputs(self, _q):
         from .cwaudio import list_inputs
@@ -328,6 +388,7 @@ GET_ROUTES = {
     "/api/recent": "api_recent",
     "/api/cw": "api_cw",
     "/api/cw_inputs": "api_cw_inputs",
+    "/api/keyer": "api_keyer",
 }
 POST_ROUTES = {
     "/api/tune": "api_tune",
@@ -338,6 +399,7 @@ POST_ROUTES = {
     "/api/refresh": "api_refresh",
     "/api/qrz_test": "api_qrz_test",
     "/api/cw": "api_cw_post",
+    "/api/keyer": "api_keyer_post",
 }
 
 

@@ -149,6 +149,24 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 .cwcall.match { background: var(--green); border-color: var(--green); color: #fff; }
 .btn.on { background: var(--green); border-color: var(--green); color: #fff; }
 
+.cwsend { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.sendbox { flex: 1; min-height: 2em; border: 2px solid var(--input-line); border-radius: 4px; padding: 3px 8px;
+  font-family: Consolas, "Cascadia Mono", monospace; font-size: 1.2em; font-weight: 700; white-space: pre;
+  overflow: hidden; display: flex; align-items: center; cursor: text; position: relative; }
+.sendbox:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+.sendbox .sent { color: var(--dim); }
+.sendbox .pending { color: var(--ink); background: var(--sel); }
+.sendbox .caret { display: none; width: .6em; height: 1.1em; background: var(--ink); animation: blink 1s steps(1) infinite; }
+.sendbox:focus .caret { display: inline-block; }
+.sendbox .placeholder { color: var(--muted); font-weight: 600; font-family: "Segoe UI", Arial, sans-serif; font-size: .85em; }
+.sendbox.has .placeholder, .sendbox:focus .placeholder { display: none; }
+.sendbox.keying { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); }
+@keyframes blink { 50% { opacity: 0; } }
+.cwsend .wpm { display: flex; align-items: center; gap: 6px; margin: 0; }
+.cwsend .wpm input { width: 4.5em; margin: 0; }
+.btn.stop { background: var(--red); border-color: var(--red); color: #fff; }
+#cwKeyerMsg.err { color: var(--err-text); }
+
 /* filters */
 .filters { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border-top: 2px solid var(--line);
   border-bottom: 2px solid var(--line); padding: 6px 0; }

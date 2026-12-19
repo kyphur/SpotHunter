@@ -611,6 +611,7 @@ async function fillRigSelects() {
     if (p === s.hamlib_port) o.selected = true;
     port.append(o);
   }
+  fillKeyerPorts(d.ports || []);
 }
 function radioVisibility() {
   const b = $("radioBackend").value;
@@ -711,6 +712,7 @@ async function cwPoll() {
     cwStatus(`Listening to ${d.input} · ${lvl}`, ok);
     cwDraw(d);
     cwRender(d);
+    if (d.keyer && !keyerInFlight) keyerShow(d.keyer);
   } catch (e) {
     cwStatus("Can't reach the SpotHunter service.", false);
   } finally { cw.busy = false; }
@@ -795,8 +797,83 @@ async function fillCwInputs() {
   sel.value = want;
 }
 
+
+// ---------- CW keyer (send box in the CW panel) ----------
+const KEYER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,?/=-+<>':@ ";
+let keyerChain = Promise.resolve();   // keystrokes go to the server one at a time, in order
+let keyerInFlight = 0;                // keystrokes not yet answered: the panel's updates wait for them
+
+function keyerMsg(text, ok) { setMsg("cwKeyerMsg", text, ok); }
+function keyerShow(k) {
+  const box = $("cwSendBox");
+  $("cwSent").textContent = (k.sent || "").slice(-60);
+  $("cwPending").textContent = k.pending || "";
+  box.classList.toggle("has", !!(k.sent || k.pending));
+  box.classList.toggle("keying", !!k.keying);
+  if (document.activeElement !== $("cwWpm")) $("cwWpm").value = k.wpm;
+  if (k.error) keyerMsg(k.error, false);
+  else if (!k.port) keyerMsg("Keyer is off: pick its COM port in Settings > Radio > CW keyer.");
+  else keyerMsg(`Keyer on ${k.port} (${k.line})` + (k.keying ? " · SENDING" : ""), k.keying ? false : undefined);
+}
+function keyerPost(body) {
+  keyerInFlight++;
+  keyerChain = keyerChain.then(() => api("/api/keyer", body)).then((r) => {
+    if (keyerInFlight === 1) keyerShow(r);
+    if (!r.ok && r.error) keyerMsg(r.error, false);
+  }).catch(() => keyerMsg("Can't reach the SpotHunter service.", false))
+    .finally(() => { keyerInFlight--; });
+  return keyerChain;
+}
+// STOP skips the queue of keystrokes: it goes straight to the server
+async function keyerStop() {
+  $("cwPending").textContent = "";
+  try { keyerShow(await api("/api/keyer", { action: "stop" })); } catch (e) { keyerMsg("Can't reach the SpotHunter service.", false); }
+}
+function keyerWpm(wpm) {
+  wpm = Math.max(5, Math.min(50, Math.round(Number(wpm) || 20)));
+  $("cwWpm").value = wpm;
+  keyerPost({ action: "wpm", wpm });
+}
+function keyerKey(e) {
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); keyerStop(); return; }
+  if (e.key === "Backspace") {
+    e.preventDefault();
+    const p = $("cwPending");
+    p.textContent = p.textContent.slice(0, -1);
+    keyerPost({ action: "backspace" });
+    return;
+  }
+  if (e.key === "PageUp" || e.key === "PageDown") {
+    e.preventDefault();
+    keyerWpm(Number($("cwWpm").value) + (e.key === "PageUp" ? 2 : -2));
+    return;
+  }
+  if (e.key.length !== 1) return;
+  e.preventDefault();
+  const ch = e.key.toUpperCase();
+  if (!KEYER_CHARS.includes(ch)) return;
+  $("cwPending").textContent += ch;           // show it at once; the server confirms
+  $("cwSendBox").classList.add("has");
+  keyerPost({ action: "send", text: ch });
+}
+function fillKeyerPorts(ports) {
+  const sel = $("keyerPort");
+  const want = (state.settings.keyer || {}).port || "";
+  const list = ports.map((p) => p.port);
+  if (want && !list.includes(want)) list.unshift(want);
+  sel.replaceChildren(el("option", { value: "", text: "Off" }), ...list.map((p) => {
+    const info = ports.find((x) => x.port === p);
+    return el("option", { value: p, text: p + (info && info.device ? `  (${info.device})` : "  (not plugged in?)") });
+  }));
+  sel.value = want;
+}
+
 // ---------- wiring ----------
 function wire() {
+  $("cwSendBox").addEventListener("keydown", keyerKey);
+  $("btnCwStop").addEventListener("click", keyerStop);
+  $("cwWpm").addEventListener("change", () => keyerWpm($("cwWpm").value));
   $("btnCw").addEventListener("click", cwToggle);
   $("btnCwClear").addEventListener("click", () => { api("/api/cw", { action: "clear" }); cw.lines.clear(); $("cwLines").replaceChildren(); });
   $("btnLog").addEventListener("click", () => doLog());
@@ -816,7 +893,7 @@ function wire() {
   document.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
     if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); doLog(); }
-    if (e.key === "Escape") { clearForm(); setMsg("qsoMsg", ""); }
+    if (e.key === "Escape") { keyerStop(); clearForm(); setMsg("qsoMsg", ""); }
   });
 
   document.querySelectorAll("thead th[data-sort]").forEach((th) => th.addEventListener("click", () => {

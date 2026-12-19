@@ -90,6 +90,16 @@
       <div id="cwMarks" class="cwmarks"></div>
     </div>
     <div id="cwLines" class="cwlines"></div>
+    <div class="cwsend">
+      <span class="flabel">Send</span>
+      <div id="cwSendBox" class="sendbox" tabindex="0"
+        title="Click here and type: letters are sent as you type. Backspace takes back letters not sent yet. Esc stops. Page Up / Page Down change the speed."><span
+        id="cwSent" class="sent"></span><span id="cwPending" class="pending"></span><span class="caret"></span><span
+        class="placeholder">Click here and type to send CW</span></div>
+      <label class="wpm">WPM<input id="cwWpm" type="number" min="5" max="50" step="1"></label>
+      <button class="btn stop" id="btnCwStop" title="Stop sending now (Esc)">STOP</button>
+    </div>
+    <div class="msg" id="cwKeyerMsg"></div>
   </section>
 
   <section class="filters" id="filters">
@@ -202,6 +212,12 @@
         <label>Sound input<select name="cw.device" id="cwDevice"><option value="">Automatic (the radio's USB sound card)</option></select></label>
         <label>Your radio's CW pitch (Hz) <span class="hint">used to work out each station's frequency</span><input name="cw.pitch" type="number" min="300" max="1050" step="10"></label>
       </div>
+      <div class="flabel">CW keyer</div>
+      <div class="grid g2">
+        <label>Keying COM port<select name="keyer.port" id="keyerPort"><option value="">Off</option></select></label>
+        <label>Keying line<select name="keyer.line"><option>DTR</option><option>RTS</option></select></label>
+      </div>
+      <p class="hint">FTDX10: pick the <b>Standard</b> COM port (not the Enhanced one used for CAT), and set the radio's PC KEYING menu to the same line (DTR or RTS). Turn break-in (BK-IN) off for a first test: you hear the sidetone but nothing is transmitted.</p>
       <div class="actions"><button type="button" class="btn" id="btnTestRadio">Save and test the radio</button></div>
       <div class="msg" id="radioTestMsg"></div>
     </div>
