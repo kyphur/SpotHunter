@@ -19,6 +19,8 @@
   --tab: #f2f2f2;
   --input-line: #555;
   --link: #0b4fa8;
+  --ok-text: #0a6b2a;
+  --err-text: #a4161a;
 }
 /* Dark mode: black background, bright text, colours kept strong enough to read */
 :root[data-theme="dark"] {
@@ -40,6 +42,8 @@
   --tab: #222;
   --input-line: #aaa;
   --link: #8ab8ff;
+  --ok-text: #5cf08c;
+  --err-text: #ff6b6b;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -101,6 +105,10 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 .msg { min-height: 1.4em; margin-top: 6px; font-weight: 700; }
 .msg.ok { color: var(--green); }
 .msg.err { color: var(--red); }
+/* result of LOG / SPOT: big and bright, next to CLEAR so it is never cut off */
+#qsoMsg { flex: 1 1 12em; align-self: center; margin-top: 0; font-size: 1.25em; }
+#qsoMsg.ok { color: var(--ok-text); }
+#qsoMsg.err { color: var(--err-text); font-size: 1.05em; }
 
 .st-call { font-size: 1.6em; font-weight: 800; }
 .st-name { font-size: 1.35em; font-weight: 700; }
