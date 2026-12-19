@@ -623,7 +623,8 @@ function collectSettings() {
   const out = {};
   for (const inp of $("settingsForm").querySelectorAll("[name]")) {
     let v = inp.type === "checkbox" ? inp.checked : inp.value.trim();
-    if (NUMERIC.has(inp.name) || /\.port$/.test(inp.name)) v = v === "" ? 0 : Number(v);
+    // network port numbers (flrig_port, targets.*.port); the keyer's port is a COM port name, not a number
+    if (NUMERIC.has(inp.name) || (/\.port$/.test(inp.name) && inp.name !== "keyer.port")) v = v === "" ? 0 : Number(v);
     if (inp.name === "station.callsign" || inp.name === "ui.watchlist") v = String(v).toUpperCase();
     setPath(out, inp.name, v);
   }
