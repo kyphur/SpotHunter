@@ -53,6 +53,11 @@ DEFAULTS = {
         # Generic mode -> what to send to the radio (blank = sensible default)
         "mode_map": {"CW": "", "USB": "", "LSB": "", "DATA": "", "RTTY": "", "FM": "", "AM": ""},
     },
+    "cw": {
+        "enabled": False,       # listening (the CW panel is shown)
+        "device": "",           # sound input name; blank = the radio's USB sound card
+        "pitch": 700,           # your radio's CW pitch (Hz): a station at this tone is on the dial frequency
+    },
     "lookup": {
         "qrz_user": "",
         "qrz_password": "",

@@ -11,6 +11,8 @@ The logic follows the Android code closely so both apps copy the same way; only 
 Nothing here touches sound cards or the radio: see cwaudio.py for that.
 """
 
+import base64
+import collections
 import math
 import re
 
@@ -555,6 +557,8 @@ class CwEngine:
         self.row = np.zeros(self.hi_bin - self.lo_bin + 1)   # waterfall: dB above display noise
         self.level_db = -120.0
         self.frames = 0
+        # recent waterfall rows for the page: (number, base64 of bytes, 5 per dB above the noise)
+        self._rows = collections.deque(maxlen=90)
         self._window = np.hanning(N)        # 0.5 - 0.5 cos(2 pi i / (N-1)), as on Android
         self._ring = np.zeros(N)
         self._hist = np.zeros(HISTORY)
@@ -610,6 +614,12 @@ class CwEngine:
         self.skim.frame(self._db, 0, 0, CENTRE_HZ)
         self.row = d[lo:hi + 1] - self._disp_noise[lo:hi + 1]
         self.frames += 1
+        q = np.clip(self.row * 5, 0, 255).astype(np.uint8).tobytes()
+        self._rows.append((self.frames, base64.b64encode(q).decode("ascii")))
+
+    def rows_since(self, seq):
+        """Waterfall rows newer than seq, oldest first, as (number, base64)."""
+        return [r for r in list(self._rows) if r[0] > seq]
 
     def signals(self):
         """Signals worth showing: list of dicts with audio pitch, wpm, text and call guess."""

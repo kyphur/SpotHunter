@@ -124,6 +124,31 @@ label > input, label > select, label > .inrow { margin-top: 2px; font-weight: no
 .mini td, .mini th { border-bottom: 1px solid var(--soft); padding: 1px 4px; text-align: left; }
 #map { height: 160px; border: 2px solid var(--line); border-radius: 6px; margin-top: 8px; display: none; }
 
+/* CW decoder panel */
+.cwpanel { border: 2px solid var(--line); border-radius: 8px; padding: 6px 12px; margin-bottom: 10px; background: var(--panel); }
+.cwhead { display: flex; align-items: center; gap: 14px; }
+.cwhead h2 { margin: 0; }
+#cwStatus { font-weight: 600; }
+#cwStatus.err { color: var(--err-text); }
+.cwwf { position: relative; margin: 6px 0 2px; }
+#cwCanvas { display: block; width: 100%; height: 60px; background: #000; border: 1px solid var(--soft); image-rendering: pixelated; }
+.cwmarks { position: relative; height: 1.2em; font-size: .8em; font-weight: 700; }
+.cwmarks span { position: absolute; transform: translateX(-50%); white-space: nowrap; color: var(--link); }
+.cwpitch { position: absolute; top: 0; height: 60px; width: 0; border-left: 2px dashed rgba(255,255,255,.75); }
+.cwlines { display: flex; flex-direction: column; gap: 2px; }
+.cwline { display: grid; grid-template-columns: 6.5em 4.5em 1fr auto; gap: 10px; align-items: center;
+  font-family: Consolas, "Cascadia Mono", monospace; font-size: 1.1em; }
+.cwline .f { font-weight: 800; }
+.cwline .w { color: var(--muted); }
+.cwline .t { overflow: hidden; white-space: nowrap; display: flex; font-weight: 700; }
+.cwline .t.full { justify-content: flex-end; }   /* long text: keep the newest end in view */
+.cwline .c { min-width: 6em; text-align: right; }
+.cwcall { font: inherit; font-weight: 800; border: 2px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 4px; padding: 0 8px; cursor: pointer; }
+.cwcall:hover { background: var(--hover); }
+.cwcall.match { background: var(--green); border-color: var(--green); color: #fff; }
+.btn.on { background: var(--green); border-color: var(--green); color: #fff; }
+
 /* filters */
 .filters { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border-top: 2px solid var(--line);
   border-bottom: 2px solid var(--line); padding: 6px 0; }

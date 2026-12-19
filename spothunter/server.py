@@ -34,6 +34,8 @@ class App:
         self._park_cache = {}
         self._rigs = None
         self._rigs_lock = threading.Lock()
+        self.cw = None                     # CwAudio while the CW decoder is listening
+        self._cw_lock = threading.Lock()
 
     # ---- helpers ----------------------------------------------------------
     def my_latlon(self):
@@ -230,7 +232,65 @@ class App:
             self._rigs = None
             self.radio.apply_settings()
         self.spots.apply_settings()
+        cw = self.cw
+        if cw is not None and cw.device_name != (self.config.get("cw", "device") or ""):
+            self.cw_start()                # another sound input was picked: reopen
         return {"ok": True}
+
+    # ---- CW decoder ---------------------------------------------------------
+    def cw_start(self):
+        from .cwaudio import CwAudio
+        with self._cw_lock:
+            if self.cw is not None:
+                self.cw.stop()
+            self.cw = CwAudio(self.config.get("cw", "device") or "")
+            ok = self.cw.start()
+            return ok, self.cw.error
+
+    def cw_stop(self):
+        with self._cw_lock:
+            if self.cw is not None:
+                self.cw.stop()
+            self.cw = None
+
+    def api_cw(self, q):
+        """Decoder state for the CW panel; ?since=N also returns waterfall rows newer than N."""
+        cw = self.cw
+        if cw is None:
+            return {"running": False, "enabled": bool(self.config.get("cw", "enabled"))}
+        if not cw.running:
+            return {"running": False, "enabled": True, "error": cw.error}
+        e = cw.engine
+        since = int((q.get("since") or ["0"])[0] or 0)
+        rows = e.rows_since(since)
+        from .cwdsp import FS, N
+        return {"running": True, "enabled": True, "input": cw.input_name, "level_db": round(e.level_db, 1),
+                "signals": e.signals(), "rows": [r[1] for r in rows], "seq": rows[-1][0] if rows else since,
+                "bin0_hz": e.lo_bin * FS / N, "bin_hz": FS / N, "bins": len(e.row)}
+
+    def api_cw_post(self, body):
+        action = body.get("action")
+        if action == "start":
+            self.config.update({"cw": {"enabled": True}})
+            ok, err = self.cw_start()
+            return {"ok": ok, "error": err or ""}
+        if action == "stop":
+            self.config.update({"cw": {"enabled": False}})
+            self.cw_stop()
+            return {"ok": True}
+        if action == "clear":
+            cw = self.cw
+            if cw is not None:
+                cw.engine.clear_text()
+            return {"ok": True}
+        return {"ok": False, "error": "unknown action"}
+
+    def api_cw_inputs(self, _q):
+        from .cwaudio import list_inputs
+        try:
+            return {"inputs": [d["name"] for d in list_inputs()]}
+        except Exception as e:   # noqa: BLE001 - no sound system at all
+            return {"inputs": [], "error": str(e)}
 
     def api_ui_post(self, body):
         """Small, frequent saves from the page (filters, watchlist) without touching the radio."""
@@ -266,6 +326,8 @@ GET_ROUTES = {
     "/api/settings": "api_settings_get",
     "/api/rigs": "api_rigs",
     "/api/recent": "api_recent",
+    "/api/cw": "api_cw",
+    "/api/cw_inputs": "api_cw_inputs",
 }
 POST_ROUTES = {
     "/api/tune": "api_tune",
@@ -275,6 +337,7 @@ POST_ROUTES = {
     "/api/ui": "api_ui_post",
     "/api/refresh": "api_refresh",
     "/api/qrz_test": "api_qrz_test",
+    "/api/cw": "api_cw_post",
 }
 
 

@@ -93,6 +93,10 @@ def main():
         else os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
     app = App(config, db, spots, lookup, radio, web_dir)
     httpd = start_server(app, PREFERRED_PORT)
+    if config.get("cw", "enabled"):
+        ok, err = app.cw_start()
+        if not ok:
+            log.warning("CW decoder did not start: %s", err)
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
     log.info("serving %s", url)
 
@@ -117,6 +121,7 @@ def main():
                 pass
     finally:
         stop.set()
+        app.cw_stop()
         radio.stop()
         httpd.shutdown()
         log.info("stopped")

@@ -7,6 +7,7 @@ nothing here plays sound anywhere.
 import logging
 import queue
 import threading
+import time
 
 import numpy as np
 
@@ -35,6 +36,18 @@ def list_inputs():
         if name not in best or rank < best[name][0]:
             best[name] = (rank, i, api)
     return [{"name": n, "index": v[1], "hostapi": v[2]} for n, v in sorted(best.items(), key=lambda kv: kv[0])]
+
+
+def _ways_to_open(name):
+    """Every (device index, sound system) for this input name, best sound system first."""
+    import sounddevice as sd
+    apis = [a["name"] for a in sd.query_hostapis()]
+    found = []
+    for i, d in enumerate(sd.query_devices()):
+        api = apis[d["hostapi"]]
+        if d["name"] == name and d["max_input_channels"] > 0 and api in _HOSTAPI_ORDER:
+            found.append((_HOSTAPI_ORDER.index(api), i, api))
+    return [(i, api) for _, i, api in sorted(found)]
 
 
 def find_input(wanted=""):
@@ -73,19 +86,34 @@ class CwAudio:
         if dev is None:
             self.error = "No radio sound card found"
             return False
-        extra = None
-        if dev["hostapi"] == "Windows WASAPI":
-            extra = sd.WasapiSettings(auto_convert=True)   # the card may run at 44.1 kHz
-        try:
-            self._stream = sd.InputStream(device=dev["index"], samplerate=FS, channels=2,
-                                          dtype="float32", blocksize=HOP, callback=self._callback,
-                                          extra_settings=extra)
-            self._stream.start()
-        except Exception as e:   # noqa: BLE001 - any sound system error ends up here
-            log.warning("CW audio: could not open %s (%s): %s", dev["name"], dev["hostapi"], e)
-            self.error = f"Could not open {dev['name']}: {e}"
-            self._stream = None
+        # WASAPI now and then refuses to start ("unanticipated host error"); try it twice,
+        # then the other Windows sound systems, which also convert the sample rate
+        ways = _ways_to_open(dev["name"])
+        if ways and ways[0][1] == "Windows WASAPI":
+            ways.insert(1, ways[0])
+        err = None
+        for index, api in ways:
+            extra = sd.WasapiSettings(auto_convert=True) if api == "Windows WASAPI" else None
+            try:
+                self._stream = sd.InputStream(device=index, samplerate=FS, channels=2,
+                                              dtype="float32", blocksize=HOP, callback=self._callback,
+                                              extra_settings=extra)
+                self._stream.start()
+                break
+            except Exception as e:   # noqa: BLE001 - any sound system error ends up here
+                log.warning("CW audio: could not open %s (%s): %s", dev["name"], api, e)
+                err = e
+                if self._stream is not None:
+                    try:
+                        self._stream.close()
+                    except Exception:   # noqa: BLE001
+                        pass
+                self._stream = None
+                time.sleep(0.3)
+        if self._stream is None:
+            self.error = f"Could not open {dev['name']}: {err}"
             return False
+        dev = {"name": dev["name"], "hostapi": api}
         self.input_name = dev["name"]
         self.error = None
         self._running = True

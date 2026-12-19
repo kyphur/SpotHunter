@@ -99,6 +99,7 @@ async function pollRadio() {
   state.radioPolling = true;
   try {
     const r = await api("/api/radio");
+    state.radio = r;
     const pill = $("radioPill");
     if (r.backend === "none") {
       pill.textContent = "Radio: not set up"; pill.className = "pill"; pill.title = "Settings > Radio";
@@ -520,7 +521,7 @@ function setPath(obj, path, val) {
   for (const k of keys.slice(0, -1)) o = o[k] = o[k] || {};
   o[keys[keys.length - 1]] = val;
 }
-const NUMERIC = new Set(["radio.rigctld_port", "radio.flrig_port", "radio.hamlib_model", "sources.refresh_seconds",
+const NUMERIC = new Set(["cw.pitch", "radio.rigctld_port", "radio.flrig_port", "radio.hamlib_model", "sources.refresh_seconds",
   "sources.dx_max_age_minutes", "sources.rbn_max_age_minutes", "ui.font_size"]);
 
 async function loadSettings() {
@@ -579,6 +580,7 @@ function fillSettingsForm() {
     bb.append(el("label", { class: "chk" }, c, b));
   }
   fillRigSelects();
+  fillCwInputs();
   radioVisibility();
 }
 
@@ -650,8 +652,153 @@ async function openLogbook() {
   $("dlgLogbook").showModal();
 }
 
+
+// ---------- CW decoder panel ----------
+const cw = { timer: null, seq: 0, busy: false, lut: null, lines: new Map() };
+
+// waterfall colours: black -> blue -> cyan -> yellow -> white
+function cwLut() {
+  const stops = [[0, 0, 0, 0], [50, 0, 0, 140], [100, 0, 150, 255], [160, 255, 230, 0], [255, 255, 255, 255]];
+  const lut = [];
+  for (let v = 0; v < 256; v++) {
+    let i = 0;
+    while (stops[i + 1][0] < v) i++;
+    const [a, b] = [stops[i], stops[i + 1]];
+    const t = (v - a[0]) / (b[0] - a[0]);
+    lut.push([1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)));
+  }
+  return lut;
+}
+// Real frequency (kHz) of a station heard at this audio pitch, from the radio's dial and mode
+function cwRfKhz(pitch) {
+  const r = state.radio;
+  if (!r || !r.connected || !r.freq_khz) return null;
+  const m = (r.mode || "").toUpperCase();
+  const myPitch = Number(state.settings.cw.pitch) || 700;
+  let off;
+  if (m === "CW" || m === "CW-U") off = pitch - myPitch;
+  else if (m === "CWR" || m === "CW-R" || m === "CW-L") off = myPitch - pitch;
+  else if (m.includes("LSB") || m.endsWith("-L")) off = -pitch;
+  else off = pitch;
+  return r.freq_khz + off / 1000;
+}
+function cwShow(on) {
+  $("cwPanel").hidden = !on;
+  $("btnCw").classList.toggle("on", on);
+  clearInterval(cw.timer);
+  cw.timer = on ? setInterval(cwPoll, 200) : null;
+  if (on) { cw.seq = 0; cwPoll(); }
+}
+async function cwToggle() {
+  const on = $("cwPanel").hidden;
+  cwShow(on);
+  const r = await api("/api/cw", { action: on ? "start" : "stop" });
+  if (on && !r.ok) cwStatus(r.error || "Could not start listening.", false);
+}
+function cwStatus(text, ok) {
+  $("cwStatus").textContent = text;
+  $("cwStatus").className = ok === false ? "err" : "muted";
+}
+async function cwPoll() {
+  if (cw.busy) return;
+  cw.busy = true;
+  try {
+    const d = await (await fetch(`/api/cw?since=${cw.seq}`)).json();
+    if (!d.running) { cwStatus(d.error || "Not listening.", d.error ? false : undefined); return; }
+    let lvl = `peak ${Math.round(d.level_db)} dBFS`;
+    let ok;
+    if (d.level_db > -3) { lvl += " — too loud: turn the RF gain down"; ok = false; }
+    cwStatus(`Listening to ${d.input} · ${lvl}`, ok);
+    cwDraw(d);
+    cwRender(d);
+  } catch (e) {
+    cwStatus("Can't reach the SpotHunter service.", false);
+  } finally { cw.busy = false; }
+}
+function cwDraw(d) {
+  const c = $("cwCanvas");
+  if (c.width !== d.bins) c.width = d.bins;
+  const ctx = c.getContext("2d");
+  if (!cw.lut) cw.lut = cwLut();
+  for (const b64 of d.rows) {
+    const bytes = atob(b64);
+    const img = ctx.createImageData(c.width, 1);
+    for (let i = 0; i < c.width && i < bytes.length; i++) {
+      const [r, g, b] = cw.lut[bytes.charCodeAt(i)];
+      img.data.set([r, g, b, 255], i * 4);
+    }
+    ctx.drawImage(c, 0, 0, c.width, c.height - 1, 0, 1, c.width, c.height - 1);   // older rows move down
+    ctx.putImageData(img, 0, 0);
+  }
+  cw.seq = d.seq;
+}
+function cwX(d, hz) { return ((hz - d.bin0_hz) / (d.bins * d.bin_hz)) * 100; }
+function cwRender(d) {
+  // marks under the waterfall: your pitch, and each decoded station
+  const marks = $("cwMarks");
+  marks.replaceChildren();
+  const myPitch = Number(state.settings.cw.pitch) || 700;
+  $("cwPitchLine").style.left = `${cwX(d, myPitch)}%`;
+  for (const s of d.signals) {
+    marks.append(el("span", { style: `left:${cwX(d, s.pitch)}%`, text: "▼ " + (s.call || ""), title: `${s.pitch} Hz` }));
+  }
+  // one line per station; lines are kept and updated so a click is never lost
+  const box = $("cwLines");
+  const seen = new Set();
+  const formCall = $("fCall").value.trim().toUpperCase();
+  for (const s of d.signals) {
+    seen.add(s.ch);
+    let L = cw.lines.get(s.ch);
+    if (!L) {
+      L = { row: el("div", { class: "cwline" }), f: el("span", { class: "f" }), w: el("span", { class: "w" }),
+        t: el("span", { class: "t" }, el("span")), c: el("span", { class: "c" }), call: null, btn: null };
+      L.btn = el("button", { class: "cwcall", title: "Put this call in the QSO form and look it up",
+        onclick: () => cwUseCall(L.call, L.rf) });
+      L.c.append(L.btn);
+      L.row.append(L.f, L.w, L.t, L.c);
+      cw.lines.set(s.ch, L);
+    }
+    const rf = cwRfKhz(s.pitch);
+    L.rf = rf;
+    L.f.textContent = rf ? fmtKhz(rf) : `${s.pitch} Hz`;
+    L.f.title = `${s.pitch} Hz audio`;
+    L.w.textContent = s.wpm ? `${s.wpm} wpm` : "";
+    L.t.firstChild.textContent = s.text.slice(-200);
+    L.t.classList.toggle("full", L.t.firstChild.offsetWidth > L.t.clientWidth);
+    L.call = s.call;
+    L.btn.hidden = !s.call;
+    L.btn.textContent = s.call || "";
+    L.btn.classList.toggle("match", !!s.call && s.call === formCall);
+  }
+  for (const [ch, L] of cw.lines) if (!seen.has(ch)) { L.row.remove(); cw.lines.delete(ch); }
+  // keep lines in frequency order
+  const order = d.signals.map((s) => cw.lines.get(s.ch).row);
+  if (order.some((r, i) => box.children[i] !== r) || box.children.length !== order.length) box.replaceChildren(...order);
+  if (!d.signals.length) box.replaceChildren(el("div", { class: "muted", text: "No CW heard yet." }));
+}
+function cwUseCall(call, rf) {
+  if (!call) return;
+  $("fCall").value = call;
+  if (!$("fFreq").value && rf) $("fFreq").value = rawKhz(rf);
+  if (!$("fMode").value) { $("fMode").value = "CW"; $("fRstS").value = $("fRstS").value || "599"; $("fRstR").value = $("fRstR").value || "599"; }
+  $("fCall").dispatchEvent(new Event("change"));
+  updateSpotButtons();
+}
+async function fillCwInputs() {
+  const sel = $("cwDevice");
+  const want = state.settings.cw.device || "";
+  let names = [];
+  try { names = (await api("/api/cw_inputs")).inputs || []; } catch (e) { /* no sound system */ }
+  if (want && !names.includes(want)) names.push(want);
+  sel.replaceChildren(el("option", { value: "", text: "Automatic (the radio's USB sound card)" }),
+    ...names.map((n) => el("option", { value: n, text: n })));
+  sel.value = want;
+}
+
 // ---------- wiring ----------
 function wire() {
+  $("btnCw").addEventListener("click", cwToggle);
+  $("btnCwClear").addEventListener("click", () => { api("/api/cw", { action: "clear" }); cw.lines.clear(); $("cwLines").replaceChildren(); });
   $("btnLog").addEventListener("click", () => doLog());
   $("btnSpot").addEventListener("click", doSpot);
   $("btnSpotLog").addEventListener("click", async () => { if (await doSpot()) await doLog(true); });
@@ -734,6 +881,7 @@ async function start() {
     $("dlgSettings").showModal();
   }
   updateSpotButtons();
+  if (state.settings.cw.enabled) cwShow(true);
   pollSpots();
   pollRadio();
   setInterval(pollSpots, 15000);

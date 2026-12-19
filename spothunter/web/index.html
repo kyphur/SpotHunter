@@ -16,6 +16,7 @@
   <div class="meters" id="meters" hidden><span id="sMeter" title="S-meter (while receiving)">S-Meter: --</span><span id="swrMeter" title="SWR (read while transmitting; shows the last reading)">SWR: --</span></div>
   <div class="feeds" id="feedStatus"></div>
   <div class="spacer"></div>
+  <button class="btn" id="btnCw" title="Show the CW decoder and listen to the radio's sound">CW decoder</button>
   <button class="btn" id="btnRefresh" title="Fetch new spots now">Refresh spots</button>
   <button class="btn" id="btnTheme" title="Switch between light and dark">Dark mode</button>
   <button class="btn" id="btnLogbook">Logbook</button>
@@ -74,6 +75,21 @@
       <div id="map"></div>
       <div id="refComments"></div>
     </div>
+  </section>
+
+  <section class="cwpanel" id="cwPanel" hidden>
+    <div class="cwhead">
+      <h2>CW decoder</h2>
+      <span id="cwStatus" class="muted">Starting…</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="btnCwClear" title="Clear the decoded text">Clear text</button>
+    </div>
+    <div class="cwwf">
+      <canvas id="cwCanvas" height="60"></canvas>
+      <div id="cwPitchLine" class="cwpitch" title="Your CW pitch: a station on this line is on the dial frequency"></div>
+      <div id="cwMarks" class="cwmarks"></div>
+    </div>
+    <div id="cwLines" class="cwlines"></div>
   </section>
 
   <section class="filters" id="filters">
@@ -181,6 +197,11 @@
         <p class="hint">Leave blank for the default. Example: on the FTDX10 with Hamlib, digital modes default to PKTUSB (DATA-U).</p>
         <div class="grid g4" id="modeMapBox"></div>
       </details>
+      <div class="flabel">CW decoder</div>
+      <div class="grid g2">
+        <label>Sound input<select name="cw.device" id="cwDevice"><option value="">Automatic (the radio's USB sound card)</option></select></label>
+        <label>Your radio's CW pitch (Hz) <span class="hint">used to work out each station's frequency</span><input name="cw.pitch" type="number" min="300" max="1050" step="10"></label>
+      </div>
       <div class="actions"><button type="button" class="btn" id="btnTestRadio">Save and test the radio</button></div>
       <div class="msg" id="radioTestMsg"></div>
     </div>
